@@ -50,6 +50,7 @@
   }
   var CALC = { PLANO: PLANO, conta: conta, parcelaInicial: parcelaInicial, cartaPorParcela: cartaPorParcela, price: price, totalComReajuste: totalComReajuste, brl: brl, grande: grande };
   if (typeof module !== 'undefined' && module.exports) { module.exports = CALC; return; }
+  window.CapConta = CALC;
 
   // ---------- utilidades ----------
   var $ = function (s, r) { return (r || document).querySelector(s); };
