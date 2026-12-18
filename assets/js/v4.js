@@ -571,6 +571,43 @@
     naTela(v.parentNode, function (on) { visivel = on; decide(); }, 0.15);
   });
 
+  var mobMq = window.matchMedia('(max-width: 768px)');
+  function carregaData(raiz) {
+    $$('[data-srcset], [data-src]', raiz).forEach(function (el) {
+      if (el.hasAttribute('data-srcset')) { el.setAttribute('srcset', el.getAttribute('data-srcset')); el.removeAttribute('data-srcset'); }
+      if (el.hasAttribute('data-src')) { el.setAttribute('src', el.getAttribute('data-src')); el.removeAttribute('data-src'); }
+    });
+  }
+  function palcoMovel(sec, box, itens, ativa, carrega) {
+    var pend = false, atual = 0;
+    var rola = function () {
+      pend = false;
+      if (!mobMq.matches) { sec.classList.remove('grudado'); return; }
+      var r = box.getBoundingClientRect(), preso = r.top <= topoH() + 1;
+      sec.classList.toggle('grudado', preso);
+      // linha de leitura: logo abaixo da imagem presa (o item aceso é o primeiro inteiro à vista)
+      var linha = Math.max(r.bottom, topoH()) + (window.innerHeight - Math.max(r.bottom, topoH())) * 0.18, idx = 0;
+      itens.forEach(function (li, i) { if (li.getBoundingClientRect().top < linha) idx = i; });
+      if (idx !== atual) { atual = idx; ativa(idx); }
+    };
+    window.addEventListener('scroll', function () { if (!pend) { pend = true; requestAnimationFrame(rola); } }, { passive: true });
+    window.addEventListener('resize', rola);
+    if (temIO) {
+      var io = new IntersectionObserver(function (en) { if (en[0].isIntersecting && mobMq.matches) { carrega(); io.disconnect(); } }, { rootMargin: '900px 0px' });
+      io.observe(sec);
+    } else if (mobMq.matches) carrega();
+    rola();
+  }
+  // internas: o bloco de benefícios com uma imagem por item
+  $$('[data-pm]').forEach(function (sec) {
+    var box = $('[data-pm-box]', sec), qs = $$('[data-pm-q]', sec), itens = $$('[data-pm-i]', sec);
+    if (!box || !qs.length) return;
+    palcoMovel(sec, box, itens, function (i) {
+      qs.forEach(function (q) { q.classList.toggle('on', Number(q.getAttribute('data-pm-q')) === i); });
+      itens.forEach(function (li) { li.classList.toggle('ativo', Number(li.getAttribute('data-pm-i')) === i); });
+    }, function () { carregaData($('.pm4__qs', sec)); });
+  });
+
   var bn = $('[data-bn4]');
   if (bn) {
     var bnTrilha = $('[data-bn4-trilha]', bn), bnItens = $$('[data-bn4-i]', bn), bnQuadros = $$('[data-bn4-q]', bn);
@@ -617,6 +654,12 @@
       bnIo.observe(bn);
     } else bnCarrega();
     bnRola();
+    // no celular, a mesma troca de imagens, com a imagem presa no topo
+    var bnPalco = $('.bn4__palco', bn);
+    if (bnPalco) palcoMovel(bn, bnPalco, bnItens, function (i) {
+      bnAtiva(i);
+      bnBarra.style.setProperty('--bp', ((i + 1) / bnItens.length).toFixed(3));
+    }, bnCarrega);
   }
 
   // ---------- imagens que entram por máscara e andam devagar com a rolagem ----------
