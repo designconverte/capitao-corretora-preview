@@ -74,6 +74,7 @@
   function mostraCena(previa) {
     if (!cena) return;
     var alvo = previa || (st.fora ? 'exterior' : (st.dest || (temFilme ? 'inicio' : seq.lista[seq.i])));
+    if (!$('[data-cena="' + alvo + '"]', cena)) { var primeira = $('.cena__camada', cena); alvo = cenaAtual || (primeira && primeira.getAttribute('data-cena')); }
     if (alvo !== seq.lista[0]) carregaCena();
     cenaAtual = alvo;
     previaAtual = previa || null;
@@ -195,7 +196,7 @@
 
   // pôsteres dos vídeos abaixo da dobra: entram 800 px antes da seção (não disputam banda com o LCP)
   (function () {
-    var vs = $$('video[data-poster]');
+    var vs = $$('video[data-poster]:not([data-video-fundo])');
     var poe = function (v) { if (v.getAttribute('data-poster')) { v.poster = v.getAttribute('data-poster'); v.removeAttribute('data-poster'); } };
     if (!temIO) { vs.forEach(poe); return; }
     var io = new IntersectionObserver(function (en) { en.forEach(function (e) { if (e.isIntersecting) { poe(e.target); io.unobserve(e.target); } }); }, { rootMargin: '800px 0px' });
@@ -212,7 +213,7 @@
     if (texto) { var t = $('[data-fone-erro]', el); if (t) t.textContent = texto; }
     var campo = hf.elements[nome === 'fone' ? 'whatsapp' : nome];
     if (campo && campo.setAttribute) campo.setAttribute('aria-invalid', on ? 'true' : 'false');
-    if (on) emite('form_error', { form_id: 'captura-v4', step: st.passo, field: nome, error: 'invalid' });
+    if (on) emite('form_error', { form_id: 'captura', step: st.passo, field: nome, error: 'invalid' });
     return on;
   }
   function passo(n, foco) {
@@ -226,6 +227,11 @@
     $('[data-hf-n]', hf).textContent = n === 'done' ? 'Pronto' : n + ' de 3';
     hf.style.setProperty('--p', num);
     $('[data-cs-live]', hf).textContent = n === 'done' ? 'Pronto' : 'Passo ' + n + ' de 3';
+    var feito = $('[data-hf-feito]', hf);
+    if (feito) {
+      feito.hidden = !(n === 2 && st.dest && hf.getAttribute('data-destino'));
+      if (st.dest) $('[data-hf-dest-nome]', feito).textContent = DEST[st.dest].nome;
+    }
     if (n === 2) {
       var veic = st.dest === 'veiculo';
       $$('[data-faixas]', hf).forEach(function (g) {
@@ -247,9 +253,9 @@
     $$('input[name="destino"]', hf).forEach(function (i) { i.checked = i.value === d; });
     erro('destino', false);
     mostraCena();
-    if (!st.iniciou) { st.iniciou = true; emite('form_start', { form_id: 'captura-v4' }); }
+    if (!st.iniciou) { st.iniciou = true; emite('form_start', { form_id: 'captura' }); }
     if (avanca) {
-      emite('form_step', { form_id: 'captura-v4', step: 1, step_name: 'destino' });
+      emite('form_step', { form_id: 'captura', step: 1, step_name: 'destino' });
       setTimeout(function () { passo(2); }, reduz.matches ? 0 : 280);
     }
   }
@@ -282,13 +288,20 @@
       chave.addEventListener('pointerleave', function () { mostraCena(); });
     }
     $$('input[name="faixa"]', hf).forEach(function (i) {
-      var vai = function () { st.faixa = i.value; erro('faixa', false); emite('form_step', { form_id: 'captura-v4', step: 2, step_name: 'faixa' }); setTimeout(function () { passo(3); }, reduz.matches ? 0 : 250); };
+      var vai = function () { st.faixa = i.value; erro('faixa', false); emite('form_step', { form_id: 'captura', step: 2, step_name: 'faixa' }); setTimeout(function () { passo(3); }, reduz.matches ? 0 : 250); };
       i.addEventListener('change', function () { st.faixa = i.value; });
       i.addEventListener('click', function (e) { if (e.detail > 0) vai(); });
       i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); vai(); } });
     });
-    $$('[data-volta]', hf).forEach(function (b) { b.addEventListener('click', function () { passo(Math.max(1, st.passo - 1)); }); });
+    $$('[data-volta], [data-trocar]', hf).forEach(function (b) { b.addEventListener('click', function () { passo(Math.max(1, st.passo - 1)); }); });
     var ddi = $('[data-ddi]', hf), ddiOutro = $('#hf-ddi-outro', hf), fone = $('#hf-fone', hf);
+    if (hf.getAttribute('data-fora-ini') === '1') {
+      var op = document.createElement('option');
+      op.value = ''; op.textContent = 'Escolha o país';
+      ddi.insertBefore(op, ddi.firstChild);
+      ddi.value = '';
+      fone.placeholder = 'Número com código de área';
+    }
     ddi.addEventListener('change', function () { ddiOutro.hidden = ddi.value !== 'outro'; fone.placeholder = ddi.value === '55' ? '(11) 91234-5678' : 'Número com código de área'; });
     fone.addEventListener('input', function () {
       if (ddi.value !== '55') return;
@@ -305,13 +318,13 @@
       var email = hf.elements.email.value.trim();
       var ruins = [
         erro('nome', nome.length < 2 || nome.length > 100),
-        erro('fone', foneRuim, br ? 'Confira o número com DDD.' : 'Confira o número com o código de área.'),
+        erro('fone', foneRuim || ddi.value === '', ddi.value === '' ? 'Escolha o país do seu WhatsApp.' : br ? 'Confira o número com DDD.' : 'Confira o número com o código de área.'),
         erro('email', !!email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)),
         erro('consentimento', !hf.elements.consentimento.checked)
       ];
       if (ruins.some(Boolean)) { ($('[aria-invalid="true"]', hf) || hf.elements.consentimento).focus(); return; }
-      emite('form_step', { form_id: 'captura-v4', step: 3, step_name: 'contato' });
-      emite('form_submit', { form_id: 'captura-v4' });
+      emite('form_step', { form_id: 'captura', step: 3, step_name: 'contato' });
+      emite('form_submit', { form_id: 'captura' });
       var bt = $('.hf__enviar', hf), html = bt.innerHTML;
       bt.textContent = bt.getAttribute('data-cs-loading-label');
       bt.disabled = true;
@@ -327,7 +340,11 @@
         passo('done');
       }, 700);
     });
-    passo(1, false);
+    // nas internas a captura pode começar no passo 2, com o destino da página (e "moro fora") já marcados
+    var iniDest = hf.getAttribute('data-destino');
+    if (hf.getAttribute('data-fora-ini') === '1') { st.fora = true; $('[data-fora]', hf).checked = true; }
+    if (iniDest && DEST[iniDest]) { st.dest = iniDest; $$('input[name="destino"]', hf).forEach(function (i) { i.checked = i.value === iniDest; }); }
+    passo(hf.getAttribute('data-inicio') === '2' && st.dest ? 2 : 1, false);
   }
 
   // ---------- "Quero este destino", "Escolher meu destino" e os "Simular" do topo ----------
@@ -343,9 +360,13 @@
       setTimeout(function () { var q = $('.hf__q', $('[data-cs-step="2"]', hf)); q.setAttribute('tabindex', '-1'); q.focus({ preventScroll: true }); }, reduz.matches ? 0 : 500);
     });
   });
+  var capOculta = hf && hf.closest('[data-captura-oculta]');
+  if (capOculta) capOculta.hidden = true;
   $$('[data-ao-topo], [data-simular]').forEach(function (a) {
     a.addEventListener('click', function (e) {
       if (!hf) return;
+      var simAlvo = $('[data-sim4]');
+      if (capOculta && capOculta.hidden && simAlvo) { e.preventDefault(); rolarPara(simAlvo, 24); return; }
       e.preventDefault();
       var menu = $('[data-menu]');
       if (menu && !menu.hidden) { var f = $('[data-menu-fecha]', menu); if (f) f.click(); }
@@ -390,8 +411,16 @@
     pm.hidden = st.sim.modo !== 'parcela';
     if (st.sim.modo === 'parcela') pm.textContent = 'Com ' + C.brl(r.parcela) + ' por mês, a carta fica em torno de ' + C.grande(r.carta) + '.';
     $('[data-r-investir]', sim).hidden = st.sim.dest !== 'investir';
+    var zap = $('[data-sim-zap]', sim);
+    if (zap) {
+      var linhas = ['Olá, Capitão! Fiz uma simulação no site.', 'Para: ' + DEST[st.sim.dest].nome, 'Carta: ' + C.brl(r.carta),
+        'Parcela inicial de exemplo: ' + C.brl(r.parcela) + ' em ' + p.prazo + ' meses', 'Quero entender se essa conta serve para mim.'];
+      zap.href = 'https://wa.me/' + sim.getAttribute('data-wa') + '?text=' + encodeURIComponent(linhas.join('\n'));
+    }
   }
   if (sim && C) {
+    var simDest = sim.getAttribute('data-sim-dest');
+    if (simDest && DEST[simDest]) st.sim.dest = simDest;
     $$('[data-sd]', sim).forEach(function (b) { b.addEventListener('click', function () { st.sim.dest = b.getAttribute('data-sd'); preparaSim(); }); });
     $$('[data-modo]', sim).forEach(function (b) {
       b.addEventListener('click', function () {
@@ -421,6 +450,7 @@
       if (!hf) return;
       e.preventDefault();
       fechaModal(false);
+      if (capOculta) capOculta.hidden = false;
       var d = st.sim.dest, v = st.sim.valores[d] || planoSim().ini;
       escolhe(d, false);
       st.faixa = faixaDe(v, d === 'veiculo');
@@ -465,6 +495,15 @@
   if (md) {
     md.addEventListener('close', function () { document.body.classList.remove('md4-aberto'); if (abriu) abriu.focus(); });
     md.addEventListener('click', function (e) { if (e.target === md) fechaModal(); });
+    // o Tab gira dentro do modal (sem escapar para a barra do navegador)
+    md.addEventListener('keydown', function (e) {
+      if (e.key !== 'Tab') return;
+      var f = $$('a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])', md).filter(function (x) { return x.offsetParent !== null; });
+      if (!f.length) return;
+      var prim = f[0], ult = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === prim) { e.preventDefault(); ult.focus(); }
+      else if (!e.shiftKey && document.activeElement === ult) { e.preventDefault(); prim.focus(); }
+    });
     $$('[data-md4-fecha]', md).forEach(function (b) { b.addEventListener('click', function () { fechaModal(); }); });
   }
   $$('[data-abre-modal]').forEach(function (a) { a.addEventListener('click', function (e) { if (abreModal(a)) e.preventDefault(); }); });
@@ -515,10 +554,21 @@
       if (on && podeVideo()) { poeFontes(v); toca(v); } else if (!v.paused) v.pause();
     }, 0.3);
   });
+  var rolou = false, aoRolar = [];
+  var marcaRolou = function () {
+    if (rolou) return;
+    rolou = true;
+    aoRolar.forEach(function (f) { f(); });
+  };
+  ['scroll', 'pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { window.addEventListener(ev, marcaRolou, { passive: true, once: true }); });
   $$('[data-video-fundo]').forEach(function (v) {
-    naTela(v.parentNode, function (on) {
-      if (on && podeVideo()) { poeFontes(v); toca(v); } else if (!v.paused) v.pause();
-    }, 0.15);
+    var visivel = false;
+    var decide = function () {
+      if (visivel && rolou && v.getAttribute('data-poster')) { v.poster = v.getAttribute('data-poster'); v.removeAttribute('data-poster'); }
+      if (visivel && rolou && podeVideo()) { poeFontes(v); toca(v); } else if (!v.paused) v.pause();
+    };
+    aoRolar.push(decide);
+    naTela(v.parentNode, function (on) { visivel = on; decide(); }, 0.15);
   });
 
   var bn = $('[data-bn4]');
@@ -676,8 +726,19 @@
     if (hora('America/Sao_Paulo')) { rel.hidden = false; setInterval(bate, 15000); }
   }
 
+  // ---------- menu "Destinos" do topo (abre no clique e no teclado; Esc fecha) ----------
+  $$('[data-sub]').forEach(function (li) {
+    var bt = $('[data-sub-bt]', li), lista = $('[data-sub-lista]', li);
+    if (!bt || !lista) return;
+    var abre = function (on) { bt.setAttribute('aria-expanded', String(on)); li.classList.toggle('aberto', on); };
+    bt.addEventListener('click', function () { abre(bt.getAttribute('aria-expanded') !== 'true'); });
+    li.addEventListener('keydown', function (e) { if (e.key === 'Escape') { abre(false); bt.focus(); } });
+    document.addEventListener('click', function (e) { if (!li.contains(e.target)) abre(false); });
+    li.addEventListener('focusout', function (e) { if (!li.contains(e.relatedTarget)) abre(false); });
+  });
+
   // ---------- barra fixa do celular: some enquanto o formulário do hero está na tela ----------
-  var mbar = $('[data-mbar]'), cookies = $('[data-cookies]'), formVisivel = true;
+  var mbar = $('[data-mbar]'), cookies = $('[data-cookies]'), formVisivel = !!hf;
   function barra() {
     if (!mbar) return;
     var on = !formVisivel && (!cookies || cookies.hidden);
@@ -687,4 +748,5 @@
   }
   if (hf) new IntersectionObserver(function (en) { formVisivel = en[0].isIntersecting; barra(); }, { threshold: 0.05 }).observe(hf);
   document.addEventListener('cap:consent', function () { setTimeout(barra, 0); });
+  barra();
 })();
