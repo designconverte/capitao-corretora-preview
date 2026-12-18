@@ -63,14 +63,21 @@
   // ---------- a cena do hero ----------
   var cena = $('[data-cena-box]');
   var leme = $('[data-cena-leme]');
-  var cenaNaTela = true, cenaAtual = 'inicio';
-  var LEG_FORA = 'Patrimônio no Brasil, de onde você mora', LEG_INICIO = 'Denis e Raquel, da Capitão';
+  var cenaNaTela = true, cenaAtual = null, previaAtual = null, filmeLiberado = false;
+  var LEG_FORA = 'Patrimônio no Brasil, de onde você mora', LEG_INICIO = 'Casa própria, obra, veículo e investimento';
+  // antes da escolha: o filme (se existir) ou o passeio automático pelas cenas dos destinos
+  var temFilme = !!(cena && $('[data-cena="inicio"]', cena));
+  var seq = { lista: ['casa', 'obra', 'veiculo', 'investir'], i: 0, timer: 0, pausaUser: false, pausaHover: false };
+  var ocioso = function () { return !st.dest && !st.fora; };
+  var pausa = cena && $('[data-cena-pausa]', cena);
   // previa: o destino sob o mouse (só mostra; não escolhe)
   function mostraCena(previa) {
     if (!cena) return;
-    var alvo = previa || (st.fora ? 'exterior' : (st.dest || 'inicio'));
-    if (alvo !== 'inicio') carregaCena();
+    var alvo = previa || (st.fora ? 'exterior' : (st.dest || (temFilme ? 'inicio' : seq.lista[seq.i])));
+    if (alvo !== seq.lista[0]) carregaCena();
     cenaAtual = alvo;
+    previaAtual = previa || null;
+    cena.classList.toggle('cena--seq', !previa && ocioso() && !temFilme);
     $$('.cena__camada', cena).forEach(function (c) { c.classList.toggle('on', c.getAttribute('data-cena') === alvo); });
     var leg = $('[data-cena-leg]', cena);
     leg.textContent = alvo === 'exterior' ? LEG_FORA : DEST[alvo] ? DEST[alvo].leg : LEG_INICIO;
@@ -78,11 +85,30 @@
     if (leme) leme.style.setProperty('--r', giro + 'deg');
     videosCena();
     neve.liga(alvo === 'exterior' && cenaNaTela);
+    seqAgenda();
+  }
+  // o passeio: troca de cena a cada 4,5 s; para com a escolha, o mouse em cima, o botão, fora da tela ou com movimento reduzido
+  function seqRoda() {
+    return !temFilme && ocioso() && !previaAtual && !reduz.matches && !seq.pausaUser && !seq.pausaHover && cenaNaTela && !document.hidden;
+  }
+  function seqAgenda() {
+    clearTimeout(seq.timer);
+    if (pausa) pausa.hidden = !ocioso() || reduz.matches || (temFilme && !podeVideo());
+    if (!seqRoda()) return;
+    seq.timer = setTimeout(function avanca() {
+      var prox = (seq.i + 1) % seq.lista.length, img = $('[data-cena="' + seq.lista[prox] + '"] img', cena);
+      if (img && !img.naturalWidth) { carregaCena(); seq.timer = setTimeout(avanca, 800); return; }
+      seq.i = prox;
+      mostraCena();
+    }, 4500);
   }
   // o vídeo da camada ativa toca (e entra por cima da foto quando começa); os outros param
   function videosCena() {
     $$('[data-video-cena]', cena).forEach(function (v) {
-      var on = v.parentNode.getAttribute('data-cena') === cenaAtual && cenaNaTela && podeVideo();
+      var filme = v.hasAttribute('data-filme');
+      // durante o passeio, as cenas não baixam vídeo; o filme só depois do load (o LCP é o texto/pôster)
+      var pode = filme ? filmeLiberado && !seq.pausaUser : !(ocioso() && !previaAtual);
+      var on = pode && v.parentNode.getAttribute('data-cena') === cenaAtual && cenaNaTela && podeVideo();
       if (on) {
         poeFontes(v);
         if (!v.getAttribute('data-ouve')) { v.setAttribute('data-ouve', '1'); v.addEventListener('playing', function () { v.classList.add('tocando'); }); }
@@ -139,8 +165,19 @@
     };
   })();
   if (cena) {
-    naTela(cena, function (v) { cenaNaTela = v; videosCena(); neve.liga(cenaAtual === 'exterior' && v); }, 0.1);
-    document.addEventListener('visibilitychange', function () { neve.liga(cenaAtual === 'exterior' && cenaNaTela); });
+    naTela(cena, function (v) { cenaNaTela = v; videosCena(); neve.liga(cenaAtual === 'exterior' && v); seqAgenda(); }, 0.1);
+    document.addEventListener('visibilitychange', function () { neve.liga(cenaAtual === 'exterior' && cenaNaTela); seqAgenda(); });
+    if (fino.matches) {
+      cena.addEventListener('pointerenter', function () { seq.pausaHover = true; seqAgenda(); });
+      cena.addEventListener('pointerleave', function () { seq.pausaHover = false; seqAgenda(); });
+    }
+    if (pausa) pausa.addEventListener('click', function () {
+      seq.pausaUser = !seq.pausaUser;
+      pausa.setAttribute('aria-pressed', String(seq.pausaUser));
+      $('[data-cena-pausa-rot]', pausa).textContent = seq.pausaUser ? 'Retomar as cenas' : 'Pausar as cenas';
+      videosCena();
+      seqAgenda();
+    });
   }
   var cenaCarregada = false;
   function carregaCena() {
@@ -152,8 +189,18 @@
     });
   }
   window.addEventListener('load', function () {
-    if (window.requestIdleCallback) window.requestIdleCallback(carregaCena, { timeout: 2500 }); else setTimeout(carregaCena, 1200);
+    var depois = function () { carregaCena(); filmeLiberado = true; if (cena) { mostraCena(previaAtual); } };
+    if (window.requestIdleCallback) window.requestIdleCallback(depois, { timeout: 2500 }); else setTimeout(depois, 1200);
   });
+
+  // pôsteres dos vídeos abaixo da dobra: entram 800 px antes da seção (não disputam banda com o LCP)
+  (function () {
+    var vs = $$('video[data-poster]');
+    var poe = function (v) { if (v.getAttribute('data-poster')) { v.poster = v.getAttribute('data-poster'); v.removeAttribute('data-poster'); } };
+    if (!temIO) { vs.forEach(poe); return; }
+    var io = new IntersectionObserver(function (en) { en.forEach(function (e) { if (e.isIntersecting) { poe(e.target); io.unobserve(e.target); } }); }, { rootMargin: '800px 0px' });
+    vs.forEach(function (v) { io.observe(v); });
+  })();
 
   // ---------- a captura em 3 passos ----------
   var hf = $('[data-hf]');
@@ -462,11 +509,65 @@
   });
 
   // ---------- como funciona: o timão gira ao fundo só com a faixa na tela ----------
+  $$('[data-video-sobre]').forEach(function (v) {
+    v.addEventListener('playing', function () { v.classList.add('tocando'); });
+    naTela(v.parentNode, function (on) {
+      if (on && podeVideo()) { poeFontes(v); toca(v); } else if (!v.paused) v.pause();
+    }, 0.3);
+  });
   $$('[data-video-fundo]').forEach(function (v) {
     naTela(v.parentNode, function (on) {
       if (on && podeVideo()) { poeFontes(v); toca(v); } else if (!v.paused) v.pause();
     }, 0.15);
   });
+
+  var bn = $('[data-bn4]');
+  if (bn) {
+    var bnTrilha = $('[data-bn4-trilha]', bn), bnItens = $$('[data-bn4-i]', bn), bnQuadros = $$('[data-bn4-q]', bn);
+    var bnN = $('[data-bn4-n]', bn), bnBarra = $('[data-bn4-barra]', bn), bnAtual = 0, bnPend = false;
+    var bnMq = window.matchMedia('(min-width: 1024px) and (min-height: 680px)');
+    var bnAtiva = function (i) {
+      if (i === bnAtual) return;
+      bnAtual = i;
+      bnItens.forEach(function (li) { li.classList.toggle('ativo', Number(li.getAttribute('data-bn4-i')) === i); });
+      bnQuadros.forEach(function (q) { q.classList.toggle('on', Number(q.getAttribute('data-bn4-q')) === i); });
+      bnN.textContent = '0' + (i + 1);
+    };
+    var bnMede = function () {
+      var r = bnTrilha.getBoundingClientRect(), pin = window.innerHeight - topoH();
+      return { r: r, tot: Math.max(1, r.height - pin) };
+    };
+    var bnRola = function () {
+      bnPend = false;
+      if (!bnMq.matches) return;
+      var m = bnMede(), p = Math.min(1, Math.max(0, (topoH() - m.r.top) / m.tot));
+      bnBarra.style.setProperty('--bp', Math.max(1 / 6, p).toFixed(3));
+      bnAtiva(Math.min(5, Math.floor(p * 6)));
+    };
+    window.addEventListener('scroll', function () { if (!bnPend) { bnPend = true; requestAnimationFrame(bnRola); } }, { passive: true });
+    window.addEventListener('resize', bnRola);
+    bnItens.forEach(function (li) {
+      var i = Number(li.getAttribute('data-bn4-i'));
+      li.addEventListener('pointerenter', function () { if (bnMq.matches && fino.matches) bnAtiva(i); });
+      li.addEventListener('click', function () {
+        if (!bnMq.matches) return;
+        var m = bnMede(), y = m.r.top + window.pageYOffset - topoH() + (i + 0.5) / 6 * m.tot;
+        window.scrollTo({ top: y, behavior: reduz.matches ? 'auto' : 'smooth' });
+      });
+    });
+    // as imagens do palco só baixam no desktop, quando a seção chega perto
+    var bnCarrega = function () {
+      $$('.bn4__palco [data-srcset], .bn4__palco [data-src]', bn).forEach(function (el) {
+        if (el.hasAttribute('data-srcset')) { el.setAttribute('srcset', el.getAttribute('data-srcset')); el.removeAttribute('data-srcset'); }
+        if (el.hasAttribute('data-src')) { el.setAttribute('src', el.getAttribute('data-src')); el.removeAttribute('data-src'); }
+      });
+    };
+    if (temIO) {
+      var bnIo = new IntersectionObserver(function (en) { if (en[0].isIntersecting && bnMq.matches) { bnCarrega(); bnIo.disconnect(); } }, { rootMargin: '900px 0px' });
+      bnIo.observe(bn);
+    } else bnCarrega();
+    bnRola();
+  }
 
   // ---------- imagens que entram por máscara e andam devagar com a rolagem ----------
   // observa o pai: o clip-path do próprio elemento esconde a interseção dele
