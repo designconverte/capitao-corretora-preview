@@ -6,6 +6,36 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var reduz = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var fino = window.matchMedia('(hover: hover) and (pointer: fine)');
+  var economia = !!(navigator.connection && navigator.connection.saveData);
+  var podeVideo = function () { return !reduz.matches && !economia; };
+  var temIO = typeof window.IntersectionObserver === 'function';
+  // chama fn(true/false) quando el entra/sai da tela; sem IntersectionObserver, considera visível
+  function naTela(el, fn, limiar) {
+    if (!el) return;
+    if (!temIO) { fn(true); return; }
+    new IntersectionObserver(function (en) { fn(en[0].isIntersecting); }, { threshold: limiar || 0 }).observe(el);
+  }
+  function umaVez(el, fn, limiar) {
+    if (!el) return;
+    if (!temIO) { fn(); return; }
+    var io = new IntersectionObserver(function (en) { if (en[0].isIntersecting) { io.disconnect(); fn(); } }, { threshold: limiar || 0.25 });
+    io.observe(el);
+  }
+  // vídeo sem fonte no HTML: 480p no celular, 720p no resto, WebM antes de MP4
+  function poeFontes(v) {
+    if (!v || v.getAttribute('data-vok')) return;
+    var base = v.getAttribute('data-vsrc'), alt = Math.min(window.innerWidth, screen.width || 9999) <= 640 ? 480 : 720;
+    [['webm', 'video/webm'], ['mp4', 'video/mp4']].forEach(function (f) {
+      var so = document.createElement('source');
+      so.src = base + '-' + alt + '.' + f[0];
+      so.type = f[1];
+      v.appendChild(so);
+    });
+    v.setAttribute('data-vok', '1');
+    v.load();
+  }
+  function toca(v) { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); }
   var topoH = function () { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--topo-h')) || 64; };
   var emite = function (nome, detail) { document.dispatchEvent(new CustomEvent('cs:' + nome, { detail: detail })); };
   var digitos = function (s) { return String(s || '').replace(/\D/g, ''); };
@@ -33,15 +63,89 @@
   // ---------- a cena do hero ----------
   var cena = $('[data-cena-box]');
   var leme = $('[data-cena-leme]');
-  function mostraCena() {
+  var cenaNaTela = true, cenaAtual = 'inicio';
+  var LEG_FORA = 'Patrimônio no Brasil, de onde você mora', LEG_INICIO = 'Denis e Raquel, da Capitão';
+  // previa: o destino sob o mouse (só mostra; não escolhe)
+  function mostraCena(previa) {
     if (!cena) return;
-    var alvo = st.fora ? 'exterior' : (st.dest || 'inicio');
+    var alvo = previa || (st.fora ? 'exterior' : (st.dest || 'inicio'));
+    if (alvo !== 'inicio') carregaCena();
+    cenaAtual = alvo;
     $$('.cena__camada', cena).forEach(function (c) { c.classList.toggle('on', c.getAttribute('data-cena') === alvo); });
     var leg = $('[data-cena-leg]', cena);
-    leg.textContent = st.fora ? 'Patrimônio no Brasil, de onde você mora' : st.dest ? DEST[st.dest].leg : 'Denis e Raquel, da Capitão';
-    if (leme) leme.style.setProperty('--r', (st.dest ? DEST[st.dest].giro : 0) + (st.fora ? 35 : 0) + 'deg');
+    leg.textContent = alvo === 'exterior' ? LEG_FORA : DEST[alvo] ? DEST[alvo].leg : LEG_INICIO;
+    var giro = alvo === 'exterior' ? (st.dest ? DEST[st.dest].giro : 0) + 35 : DEST[alvo] ? DEST[alvo].giro : 0;
+    if (leme) leme.style.setProperty('--r', giro + 'deg');
+    videosCena();
+    neve.liga(alvo === 'exterior' && cenaNaTela);
   }
+  // o vídeo da camada ativa toca (e entra por cima da foto quando começa); os outros param
+  function videosCena() {
+    $$('[data-video-cena]', cena).forEach(function (v) {
+      var on = v.parentNode.getAttribute('data-cena') === cenaAtual && cenaNaTela && podeVideo();
+      if (on) {
+        poeFontes(v);
+        if (!v.getAttribute('data-ouve')) { v.setAttribute('data-ouve', '1'); v.addEventListener('playing', function () { v.classList.add('tocando'); }); }
+        toca(v);
+      } else if (!v.paused) v.pause();
+    });
+  }
+  // neve caindo na janela de quem mora fora (canvas leve; para fora da tela e com movimento reduzido)
+  var neve = (function () {
+    var cv = cena && $('[data-neve]', cena), ctx = cv && cv.getContext && cv.getContext('2d'), flocos = [], ativo = false, raf = 0, w = 0, h = 0;
+    // a neve cai só do lado de fora: a janela ocupa x 0–68% e y 0–45% da foto (4:5, recortada com object-fit: cover)
+    var JANELA = { x: 0, y: 0, w: 0.68, h: 0.45 }, jn = { x: 0, y: 0, w: 0, h: 0 };
+    function mede() {
+      var r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = r.width; h = r.height;
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var esc = Math.max(w / 4, h / 5), dw = 4 * esc, dh = 5 * esc, ox = (w - dw) / 2, oy = (h - dh) / 2;
+      jn = { x: Math.max(0, ox + JANELA.x * dw), y: Math.max(0, oy + JANELA.y * dh) };
+      jn.w = Math.min(w, ox + (JANELA.x + JANELA.w) * dw) - jn.x;
+      jn.h = Math.min(h, oy + (JANELA.y + JANELA.h) * dh) - jn.y;
+      var n = jn.w > 0 && jn.h > 0 ? Math.min(90, Math.round(jn.w * jn.h / 2600)) : 0;
+      flocos = [];
+      for (var i = 0; i < n; i++) flocos.push({ x: jn.x + Math.random() * jn.w, y: jn.y + Math.random() * jn.h, r: 0.7 + Math.random() * 1.9, v: 0.3 + Math.random() * 0.8, f: Math.random() * 6.28 });
+    }
+    function quadro() {
+      ctx.clearRect(0, 0, w, h);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(jn.x, jn.y, jn.w, jn.h);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(255,255,255,.85)';
+      ctx.beginPath();
+      for (var i = 0; i < flocos.length; i++) {
+        var p = flocos[i];
+        p.y += p.v; p.f += 0.012; p.x += Math.sin(p.f) * 0.35;
+        if (p.y > jn.y + jn.h + 4) { p.y = jn.y - 4; p.x = jn.x + Math.random() * jn.w; }
+        ctx.moveTo(p.x + p.r, p.y);
+        ctx.arc(p.x, p.y, p.r, 0, 6.2832);
+      }
+      ctx.fill();
+      ctx.restore();
+      raf = ativo ? requestAnimationFrame(quadro) : 0;
+    }
+    return {
+      liga: function (on) {
+        if (!ctx) return;
+        on = on && !reduz.matches && !document.hidden;
+        if (on === ativo) return;
+        ativo = on;
+        if (on) { mede(); if (!raf) raf = requestAnimationFrame(quadro); }
+        else { cancelAnimationFrame(raf); raf = 0; ctx.clearRect(0, 0, w, h); }
+      }
+    };
+  })();
+  if (cena) {
+    naTela(cena, function (v) { cenaNaTela = v; videosCena(); neve.liga(cenaAtual === 'exterior' && v); }, 0.1);
+    document.addEventListener('visibilitychange', function () { neve.liga(cenaAtual === 'exterior' && cenaNaTela); });
+  }
+  var cenaCarregada = false;
   function carregaCena() {
+    if (cenaCarregada) return;
+    cenaCarregada = true;
     $$('[data-cena-box] [data-srcset], [data-cena-box] [data-src]').forEach(function (el) {
       if (el.hasAttribute('data-srcset')) { el.setAttribute('srcset', el.getAttribute('data-srcset')); el.removeAttribute('data-srcset'); }
       if (el.hasAttribute('data-src')) { el.setAttribute('src', el.getAttribute('data-src')); el.removeAttribute('data-src'); }
@@ -119,6 +223,17 @@
       i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); escolhe(i.value, true); } });
     });
     $('[data-fora]', hf).addEventListener('change', function (e) { st.fora = e.target.checked; mostraCena(); });
+    // no desktop, passar o mouse num destino já mostra a cena dele
+    if (fino.matches) {
+      $$('.hd__op', hf).forEach(function (l) {
+        var d = $('input', l).value;
+        l.addEventListener('pointerenter', function () { mostraCena(d); });
+        l.addEventListener('pointerleave', function () { mostraCena(); });
+      });
+      var chave = $('.chave4', hf);
+      chave.addEventListener('pointerenter', function () { mostraCena('exterior'); });
+      chave.addEventListener('pointerleave', function () { mostraCena(); });
+    }
     $$('input[name="faixa"]', hf).forEach(function (i) {
       var vai = function () { st.faixa = i.value; erro('faixa', false); emite('form_step', { form_id: 'captura-v4', step: 2, step_name: 'faixa' }); setTimeout(function () { passo(3); }, reduz.matches ? 0 : 250); };
       i.addEventListener('change', function () { st.faixa = i.value; });
@@ -311,16 +426,17 @@
   var vbox = $('[data-video]');
   if (vbox) {
     var v = $('[data-video-el]', vbox), bt = $('[data-video-bt]', vbox), rot = $('[data-video-rot]', vbox);
-    var pausadoPeloUsuario = reduz.matches, naTela = false;
+    var pausadoPeloUsuario = reduz.matches, naTelaV = false, naTelaFn = naTela;
     var estado = function () {
-      var tocar = naTela && !pausadoPeloUsuario;
+      var tocar = naTelaV && !pausadoPeloUsuario;
       if (tocar && v.paused) { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); }
       if (!tocar && !v.paused) v.pause();
       bt.setAttribute('aria-pressed', String(pausadoPeloUsuario));
       rot.textContent = pausadoPeloUsuario ? 'Assistir ao vídeo' : 'Pausar o vídeo';
     };
     bt.addEventListener('click', function () { pausadoPeloUsuario = !pausadoPeloUsuario; estado(); });
-    new IntersectionObserver(function (en) { naTela = en[0].isIntersecting; estado(); }, { threshold: 0.35 }).observe(vbox);
+    v.addEventListener('click', function () { pausadoPeloUsuario = !pausadoPeloUsuario; estado(); });
+    naTelaFn(vbox, function (x) { naTelaV = x; estado(); }, 0.35);
     estado();
   }
 
@@ -344,6 +460,120 @@
   $$('.cartaflip').forEach(function (b) {
     b.addEventListener('click', function () { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); });
   });
+
+  // ---------- como funciona: o timão gira ao fundo só com a faixa na tela ----------
+  $$('[data-video-fundo]').forEach(function (v) {
+    naTela(v.parentNode, function (on) {
+      if (on && podeVideo()) { poeFontes(v); toca(v); } else if (!v.paused) v.pause();
+    }, 0.15);
+  });
+
+  // ---------- imagens que entram por máscara e andam devagar com a rolagem ----------
+  // observa o pai: o clip-path do próprio elemento esconde a interseção dele
+  $$('[data-mascara]').forEach(function (el) { umaVez(el.parentNode, function () { el.classList.add('on'); }, 0.15); });
+  var px = [], pxPend = false;
+  function paralaxe() {
+    pxPend = false;
+    var vh = window.innerHeight;
+    px.forEach(function (o) {
+      if (!o.vis) return;
+      var r = o.el.getBoundingClientRect();
+      var p = (r.top + r.height / 2 - vh / 2) / (vh / 2 + r.height / 2);
+      o.el.style.setProperty('--py', (Math.max(-1, Math.min(1, p)) * -28).toFixed(1) + 'px');
+    });
+  }
+  if (!reduz.matches) {
+    $$('[data-paralaxe]').forEach(function (el) {
+      var o = { el: el, vis: false };
+      px.push(o);
+      naTela(el, function (v) { o.vis = v; if (v) paralaxe(); });
+    });
+    if (px.length) window.addEventListener('scroll', function () { if (!pxPend) { pxPend = true; requestAnimationFrame(paralaxe); } }, { passive: true });
+  }
+
+  // ---------- títulos das seções entram palavra por palavra ----------
+  if (!reduz.matches) {
+    $$('main section:not(.h4) .h2').forEach(function (h) {
+      var i = 0;
+      Array.prototype.slice.call(h.childNodes).forEach(function (n) {
+        if (n.nodeType !== 3) return;
+        var frag = document.createDocumentFragment();
+        n.textContent.split(/( +)/).forEach(function (pedaco) {
+          if (!pedaco) return;
+          if (/^ +$/.test(pedaco)) { frag.appendChild(document.createTextNode(' ')); return; }
+          var o = document.createElement('span'), d = document.createElement('span');
+          o.className = 'pal'; d.textContent = pedaco; d.style.setProperty('--i', Math.min(i++, 14));
+          o.appendChild(d); frag.appendChild(o);
+        });
+        h.replaceChild(frag, n);
+      });
+      umaVez(h, function () { h.classList.add('kin-on'); }, 0.3);
+    });
+  }
+
+  // ---------- cartões dos destinos inclinam com o mouse; CTAs principais "puxam" o cursor ----------
+  if (fino.matches && !reduz.matches) {
+    $$('[data-inclina]').forEach(function (c) {
+      c.addEventListener('pointermove', function (e) {
+        var r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+        c.classList.add('inclinando');
+        c.style.transform = 'perspective(900px) rotateX(' + (-y * 6).toFixed(2) + 'deg) rotateY(' + (x * 7).toFixed(2) + 'deg) translateY(-4px)';
+      });
+      c.addEventListener('pointerleave', function () { c.classList.remove('inclinando'); c.style.transform = ''; });
+    });
+    $$('[data-ima]').forEach(function (b) {
+      b.addEventListener('pointermove', function (e) {
+        var r = b.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
+        b.style.transform = 'translate(' + Math.max(-8, Math.min(8, x * 0.18)).toFixed(1) + 'px,' + Math.max(-6, Math.min(6, y * 0.3)).toFixed(1) + 'px)';
+      });
+      b.addEventListener('pointerleave', function () { b.style.transform = ''; });
+    });
+  }
+
+  // ---------- prova: estrelas acendem e o número de avaliações conta perto do valor (nunca do zero) ----------
+  $$('[data-estrelas]').forEach(function (el) { umaVez(el, function () { el.classList.add('on'); }, 0.5); });
+  $$('[data-conta]').forEach(function (el) {
+    var fim = parseInt(el.textContent, 10);
+    if (!fim || reduz.matches) return;
+    umaVez(el, function () {
+      var ini = Math.round(fim * 0.85), t0 = performance.now(), dur = 1100;
+      el.textContent = ini;
+      (function passo(t) {
+        var k = Math.min(1, (t - t0) / dur);
+        el.textContent = Math.round(ini + (fim - ini) * (1 - Math.pow(1 - k, 3)));
+        if (k < 1) requestAnimationFrame(passo);
+      })(t0);
+    }, 0.6);
+  });
+
+  // ---------- mora fora: o relógio de São Paulo e o da cidade de quem visita ----------
+  var rel = $('[data-relogio]');
+  if (rel && window.Intl && Intl.DateTimeFormat) {
+    var BR = /^America\/(Sao_Paulo|Bahia|Fortaleza|Recife|Belem|Maceio|Araguaina|Manaus|Cuiaba|Campo_Grande|Porto_Velho|Boa_Vista|Rio_Branco|Eirunepe|Noronha|Santarem)$/;
+    var NOMES = { New_York: 'Nova York', Los_Angeles: 'Los Angeles', Chicago: 'Chicago', Denver: 'Denver', Phoenix: 'Phoenix', Toronto: 'Toronto', Vancouver: 'Vancouver', Montreal: 'Montreal', Lisbon: 'Lisboa', London: 'Londres', Dublin: 'Dublin', Madrid: 'Madri', Paris: 'Paris', Rome: 'Roma', Berlin: 'Berlim', Zurich: 'Zurique', Tokyo: 'Tóquio', Sydney: 'Sydney', Melbourne: 'Melbourne', Perth: 'Perth', Auckland: 'Auckland' };
+    var tz = '';
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { tz = ''; }
+    var exemplo = !tz || BR.test(tz) || tz.indexOf('/') < 0;
+    var tzLa = exemplo ? 'America/New_York' : tz;
+    var cidade = NOMES[tzLa.split('/').pop()] || tzLa.split('/').pop().replace(/_/g, ' ');
+    $('[data-rel-la-rot]', rel).textContent = exemplo ? 'Em ' + cidade : 'Aí em ' + cidade;
+    var hora = function (z) {
+      try { return new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: z }).format(new Date()); } catch (e) { return ''; }
+    };
+    var bate = function () {
+      var sp = hora('America/Sao_Paulo'), la = hora(tzLa);
+      if (!sp || !la) { rel.hidden = true; return; }
+      [['[data-rel-sp]', sp], ['[data-rel-la]', la]].forEach(function (x) {
+        var b = $(x[0], rel), p = x[1].split(':');
+        b.innerHTML = '';
+        b.appendChild(document.createTextNode(p[0]));
+        var i = document.createElement('i'); i.textContent = ':'; b.appendChild(i);
+        b.appendChild(document.createTextNode(p[1]));
+      });
+    };
+    bate();
+    if (hora('America/Sao_Paulo')) { rel.hidden = false; setInterval(bate, 15000); }
+  }
 
   // ---------- barra fixa do celular: some enquanto o formulário do hero está na tela ----------
   var mbar = $('[data-mbar]'), cookies = $('[data-cookies]'), formVisivel = true;
