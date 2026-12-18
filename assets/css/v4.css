@@ -1265,13 +1265,21 @@ body.md4-aberto { overflow: hidden; }
 .frase4 { margin: 24px 0 0; font: 600 1.25rem/1.4 var(--f-voz); color: var(--mar); }
 .frase4 small { display: block; margin-top: 4px; font: 500 .9rem/1.3 var(--f-texto); color: var(--cinza); }
 
-.tempo4 { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; position: relative; }
-.tempo4::before { content: ''; position: absolute; left: 0; right: 0; top: 22px; border-top: 2px dashed rgba(40, 52, 65, .25); }
-.tempo4 li { position: relative; padding-top: 52px; }
-.tempo4 li::before { content: ''; position: absolute; left: 0; top: 14px; width: 18px; height: 18px; border-radius: 50%; background: var(--lima); box-shadow: 0 0 0 4px var(--papel); }
-.tempo4 b { display: block; font: 700 1.6rem/1 var(--f-conta); color: var(--mar); margin-bottom: 8px; }
-.tempo4 span { color: var(--mar-7); }
-@media (max-width: 767px) { .tempo4 { grid-template-columns: minmax(0, 1fr); } .tempo4::before { left: 8px; right: auto; top: 0; bottom: 0; border-top: 0; border-left: 2px dashed rgba(40, 52, 65, .25); } .tempo4 li { padding: 0 0 0 40px; } .tempo4 li::before { top: 4px; } }
+#rota .trilho__fila { padding-top: 30px; align-items: stretch; }
+.marco4 { position: relative; min-height: 0; gap: 10px; }
+.marco4::before { content: ''; position: absolute; left: 0; right: calc(-1 * clamp(14px, 1.6vw, 24px)); top: -20px; border-top: 2px dashed rgba(40, 52, 65, .25); }
+.marco4:last-child::before { right: 50%; }
+.marco4::after { content: ''; position: absolute; left: 24px; top: -27px; width: 16px; height: 16px; border-radius: 50%; background: var(--lima); box-shadow: 0 0 0 4px var(--papel); }
+.marco4__ano { font: 700 2.4rem/1 var(--f-conta); color: var(--lima-9); }
+.marco4__ic { position: absolute; top: 24px; right: 24px; width: 24px; height: 24px; color: var(--mar); opacity: .7; }
+.marco4 p { color: var(--mar-7); }
+
+.valores4 { list-style: none; margin: 28px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
+.valores4 li { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 12px; row-gap: 2px; padding: 16px 0; border-top: 1px solid var(--linha); }
+.valores4 .ic { grid-row: span 2; width: 22px; height: 22px; color: var(--lima-9); margin-top: 2px; }
+.valores4 b { color: var(--mar); }
+.valores4 span { color: var(--mar-7); font-size: .96rem; }
+@media (max-width: 600px) { .valores4 { grid-template-columns: minmax(0, 1fr); } }
 
 .canais4 { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .canais4 li { background: var(--folha); border-radius: 20px; padding: 24px; display: grid; gap: 10px; align-content: start; box-shadow: inset 0 0 0 1px var(--linha); }

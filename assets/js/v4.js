@@ -270,9 +270,14 @@
   if (hf) {
     hf.noValidate = true;
     hf.classList.add('form-pronto');
+    // toque/clique avança; setas do teclado só escolhem. No Safari (iPad/iPhone) o clique que o rótulo repassa
+    // ao input chega com detail 0: por isso o toque é marcado no pointerdown do rótulo.
+    var toque = 0, avancou = 0;
+    var tocou = function () { return Date.now() - toque < 1200; };
+    $$('.hd__op, .hfx__op', hf).forEach(function (l) { l.addEventListener('pointerdown', function () { toque = Date.now(); }); });
     $$('input[name="destino"]', hf).forEach(function (i) {
-      i.addEventListener('change', function () { escolhe(i.value, false); });
-      i.addEventListener('click', function (e) { if (e.detail > 0) escolhe(i.value, true); });
+      i.addEventListener('click', function (e) { if ((e.detail > 0 || tocou()) && Date.now() - avancou > 600) { avancou = Date.now(); escolhe(i.value, true); } });
+      i.addEventListener('change', function () { var vai = tocou() && Date.now() - avancou > 600; if (vai) avancou = Date.now(); escolhe(i.value, vai); });
       i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); escolhe(i.value, true); } });
     });
     $('[data-fora]', hf).addEventListener('change', function (e) { st.fora = e.target.checked; mostraCena(); });
@@ -289,8 +294,8 @@
     }
     $$('input[name="faixa"]', hf).forEach(function (i) {
       var vai = function () { st.faixa = i.value; erro('faixa', false); emite('form_step', { form_id: 'captura', step: 2, step_name: 'faixa' }); setTimeout(function () { passo(3); }, reduz.matches ? 0 : 250); };
-      i.addEventListener('change', function () { st.faixa = i.value; });
-      i.addEventListener('click', function (e) { if (e.detail > 0) vai(); });
+      i.addEventListener('change', function () { st.faixa = i.value; if (tocou() && Date.now() - avancou > 600) { avancou = Date.now(); vai(); } });
+      i.addEventListener('click', function (e) { if ((e.detail > 0 || tocou()) && Date.now() - avancou > 600) { avancou = Date.now(); vai(); } });
       i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); vai(); } });
     });
     $$('[data-volta], [data-trocar]', hf).forEach(function (b) { b.addEventListener('click', function () { passo(Math.max(1, st.passo - 1)); }); });
