@@ -1359,3 +1359,22 @@ body.md4-aberto { overflow: hidden; }
 @media (max-width: 768px) and (prefers-reduced-motion: reduce) {
   .js .bn4 .bn4__quadro, .js .pm4__q, .js .bn4 .bn4__quadro img, .js .pm4__q img, .js .bn4 .bn4__lista li, .js .pm4 li { transition: none; }
 }
+
+.adm4s { padding-block: 48px; background: var(--folha); border-block: 1px solid var(--linha); }
+.adm4 { display: grid; gap: 22px; justify-items: center; text-align: center; }
+.adm4__fatos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 28px; }
+.adm4__fatos li { display: inline-flex; align-items: center; gap: 8px; font: 500 1rem/1.3 var(--f-texto); color: var(--mar-7); }
+.adm4__fatos b { color: var(--mar); }
+.adm4__fatos .ic { width: 18px; height: 18px; color: var(--latao); }
+.adm4__tit { margin: 6px 0 0; font: 600 .78rem/1.2 var(--f-conta); letter-spacing: .14em; text-transform: uppercase; color: var(--cinza); }
+.adm4__logos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 18px 40px; }
+.adm4__logo { display: block; height: 30px; background: var(--cinza); opacity: .85; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; transition: opacity .3s var(--ease4), background .3s var(--ease4); }
+.adm4__logos li:hover .adm4__logo { opacity: 1; background: var(--mar); }
+.adm4__nota { margin: 0; max-width: 62ch; font-size: .9rem; color: var(--cinza); }
+@media (max-width: 640px) { .adm4__logos { gap: 16px 26px; } .adm4__logo { height: 24px; } .adm4__fatos { flex-direction: column; align-items: center; } }
+.servicos4 { padding: 8px 0 40px; }
+.servicos4 p { margin: 0; color: var(--mar-7); font-size: 1rem; }
+.servicos4 .seta { margin-left: 6px; }
+.rodape__zaps { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.rodape__zaps .btn { gap: 8px; }
+.rodape__zaps .ic { color: var(--lima); }

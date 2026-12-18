@@ -10,7 +10,7 @@
     imovel: { nome: 'Imóvel', de: 'imóvel', prazo: 200, adm: 0.18, min: 70000, max: 1500000, ini: 300000, passo: 10000 },
     investir: { nome: 'Investir', de: 'investimento', prazo: 200, adm: 0.18, min: 100000, max: 2000000, ini: 500000, passo: 10000, investir: true },
     morafora: { nome: 'Mora fora', de: 'quem mora fora', prazo: 200, adm: 0.18, min: 70000, max: 1500000, ini: 300000, passo: 10000, fora: true },
-    veiculo: { nome: 'Veículo', de: 'veículo', prazo: 80, adm: 0.15, min: 20000, max: 400000, ini: 80000, passo: 5000, semFin: true }
+    veiculo: { nome: 'Veículo', de: 'veículo', prazo: 80, adm: 0.15, min: 20000, max: 500000, ini: 80000, passo: 5000, semFin: true }
   };
   var LEGENDA = {
     imovel: 'Plano de exemplo: 200 meses. A carta pode sair em qualquer assembleia.',
