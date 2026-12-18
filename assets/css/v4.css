@@ -798,6 +798,9 @@ body.menu-aberto { overflow: hidden; }
 .ih__rot::before { content: ''; width: 28px; height: 1px; background: var(--mar); flex: none; opacity: .5; }
 .ih__h1 { font: 700 clamp(2rem, 1.1rem + 2.2vw, 3.2rem)/1.06 var(--f-voz); letter-spacing: -.025em; margin: 0; color: var(--mar); text-wrap: balance; max-width: 20ch; }
 .ih__lead { margin: 16px 0 0; font-size: clamp(1.06rem, 1rem + .3vw, 1.2rem); line-height: 1.6; color: var(--mar-7); max-width: 56ch; }
+.ih__fatos { list-style: none; margin: 20px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; color: var(--mar); font-size: .94rem; font-weight: 500; }
+.ih__fatos li { display: inline-flex; align-items: center; gap: 8px; }
+.ih__fatos .ic { width: 18px; height: 18px; color: var(--lima-9); flex: none; }
 .ih__midia { position: relative; margin-top: 24px; border-radius: 20px; overflow: hidden; aspect-ratio: 16 / 9; background: var(--papel-2); }
 .ih__midia picture, .ih__midia img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .ih .hf { margin-top: 0; max-width: none; }
