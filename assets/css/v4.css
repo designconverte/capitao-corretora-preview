@@ -1347,6 +1347,9 @@ body.md4-aberto { overflow: hidden; }
   .js .bn4 .bn4__quadro .ia-box, .js .bn4 .bn4__quadro picture, .js .pm4__q .ia-box, .js .pm4__q picture { position: absolute; inset: 0; }
   .js .bn4 .bn4__quadro img, .js .pm4__q img { width: 100%; height: 100%; object-fit: cover; transform: none; transition: transform .45s var(--ease4); }
   .js .grudado .bn4__quadro img, .js .grudado .pm4__q img { transform: translate3d(0, calc((var(--pm-g) - var(--pm-h)) / 2), 0); }
+
+  .js .bn4 .bn4__quadro img:is([src*="casal-"], [data-src*="casal-"]), .js .pm4__q img:is([src*="casal-"], [data-src*="casal-"]) { object-position: 50% 12%; }
+  .js .grudado .bn4__quadro img:is([src*="casal-"], [data-src*="casal-"]), .js .grudado .pm4__q img:is([src*="casal-"], [data-src*="casal-"]) { transform: translate3d(0, calc(var(--pm-g) - var(--pm-h)), 0); }
   .js .bn4 .bn4__quadro .ia-rot, .js .pm4__q .ia-rot { top: auto; bottom: 10px; right: 10px; }
   .js .bn4 .bn4__cont { position: absolute; z-index: 3; left: var(--g); bottom: 10px; margin: 0; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: var(--r-pill); background: rgba(255, 255, 255, .92); font: 600 .82rem/1 var(--f-conta); letter-spacing: .08em; color: var(--cinza); font-variant-numeric: tabular-nums; }
   .js .bn4 .bn4__cont > b { color: var(--mar); }
