@@ -7,10 +7,10 @@
   var REAJUSTE = 0.045;           // reajuste anual de exemplo da parcela e da carta
   var JUROS_ANO = 0.115;          // financiamento comparado, tabela Price
   var PLANO = {
-    imovel: { nome: 'Imóvel', de: 'imóvel', prazo: 200, adm: 0.18, min: 70000, max: 1500000, ini: 300000, passo: 10000 },
-    investir: { nome: 'Investir', de: 'investimento', prazo: 200, adm: 0.18, min: 100000, max: 2000000, ini: 500000, passo: 10000, investir: true },
-    morafora: { nome: 'Mora fora', de: 'quem mora fora', prazo: 200, adm: 0.18, min: 70000, max: 1500000, ini: 300000, passo: 10000, fora: true },
-    veiculo: { nome: 'Veículo', de: 'veículo', prazo: 80, adm: 0.15, min: 20000, max: 500000, ini: 80000, passo: 5000, semFin: true }
+    imovel: { nome: 'Imóvel', de: 'imóvel', prazo: 200, adm: 0.21, min: 70000, max: 1500000, ini: 300000, passo: 10000 },
+    investir: { nome: 'Investir', de: 'investimento', prazo: 200, adm: 0.21, min: 100000, max: 2000000, ini: 500000, passo: 10000, investir: true },
+    morafora: { nome: 'Mora fora', de: 'quem mora fora', prazo: 200, adm: 0.21, min: 70000, max: 1500000, ini: 300000, passo: 10000, fora: true },
+    veiculo: { nome: 'Veículo', de: 'veículo', prazo: 80, adm: 0.16, min: 20000, max: 500000, ini: 80000, passo: 5000, semFin: true }
   };
   var LEGENDA = {
     imovel: 'Plano de exemplo: 200 meses. A carta pode sair em qualquer assembleia.',
@@ -48,7 +48,9 @@
     if (v >= 10000) return 'R$ ' + inteiro(v / 1000) + ' mil';
     return brl(v);
   }
-  var CALC = { PLANO: PLANO, conta: conta, parcelaInicial: parcelaInicial, cartaPorParcela: cartaPorParcela, price: price, totalComReajuste: totalComReajuste, brl: brl, grande: grande };
+  // parcela reduzida até a contemplação (plano especial): fração da parcela integral. Em campanha, mude aqui.
+  var REDUCAO = 0.5;
+  var CALC = { REDUCAO: REDUCAO, PLANO: PLANO, conta: conta, parcelaInicial: parcelaInicial, cartaPorParcela: cartaPorParcela, price: price, totalComReajuste: totalComReajuste, brl: brl, grande: grande };
   if (typeof module !== 'undefined' && module.exports) { module.exports = CALC; return; }
   window.CapConta = CALC;
 

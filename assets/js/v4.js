@@ -45,10 +45,11 @@
     window.scrollTo({ top: Math.max(0, y), behavior: reduz.matches ? 'auto' : 'smooth' });
   }
   var DEST = {
-    casa: { nome: 'Casa própria', fala: 'a casa própria', plano: 'imovel', leg: 'Sair do aluguel, morar no que é seu', giro: 130 },
-    obra: { nome: 'Construir ou reformar', fala: 'construir ou reformar', plano: 'imovel', leg: 'Do terreno à obra pronta', giro: 165 },
+    casa: { nome: 'Imóvel', fala: 'um imóvel', plano: 'imovel', leg: 'Sair do aluguel, morar no que é seu', giro: 130 },
+    obra: { nome: 'Construir ou reformar', fala: 'construir ou reformar', plano: 'imovel', leg: 'Terreno, reforma, construção', giro: 165 },
     investir: { nome: 'Investir em imóveis', fala: 'investir em imóveis', plano: 'investir', leg: 'Um imóvel, depois outro', giro: 200 },
-    veiculo: { nome: 'Veículo', fala: 'um veículo', plano: 'veiculo', leg: 'Carro, moto, caminhão ou barco', giro: 235 }
+    veiculo: { nome: 'Veículo', fala: 'um veículo', plano: 'veiculo', leg: 'Carros, motos, caminhões e náuticos', giro: 235 },
+    fora: { nome: 'Moro fora do Brasil', fala: 'o seu patrimônio no Brasil, morando fora', plano: 'imovel', leg: 'Patrimônio no Brasil, de onde você mora', giro: 235 }
   };
   var FAIXA_VALOR = {
     'Até R$ 200 mil': 150000, 'R$ 200 a 500 mil': 300000, 'R$ 500 mil a 1 milhão': 700000, 'Acima de R$ 1 milhão': 1200000,
@@ -58,13 +59,13 @@
     if (veic) return v <= 80000 ? 'Até R$ 80 mil' : v <= 150000 ? 'R$ 80 a 150 mil' : v <= 300000 ? 'R$ 150 a 300 mil' : 'Acima de R$ 300 mil';
     return v <= 200000 ? 'Até R$ 200 mil' : v <= 500000 ? 'R$ 200 a 500 mil' : v <= 1000000 ? 'R$ 500 mil a 1 milhão' : 'Acima de R$ 1 milhão';
   }
-  var st = { dest: null, fora: false, faixa: null, passo: 1, iniciou: false, sim: { dest: 'casa', modo: 'credito', valores: {} } };
+  var st = { dest: null, fora: false, faixa: null, passo: 1, iniciou: false, sim: { dest: 'casa', modo: 'credito', red: true, valores: {} } };
 
   // ---------- a cena do hero ----------
   var cena = $('[data-cena-box]');
   var leme = $('[data-cena-leme]');
   var cenaNaTela = true, cenaAtual = null, previaAtual = null, filmeLiberado = false;
-  var LEG_FORA = 'Patrimônio no Brasil, de onde você mora', LEG_INICIO = 'Casa própria, obra, veículo e investimento';
+  var LEG_FORA = 'Patrimônio no Brasil, de onde você mora', LEG_INICIO = 'Imóvel, obra, veículo e investimento';
   // antes da escolha: o filme (se existir) ou o passeio automático pelas cenas dos destinos
   var temFilme = !!(cena && $('[data-cena="inicio"]', cena));
   var seq = { lista: ['casa', 'obra', 'veiculo', 'investir'], i: 0, timer: 0, pausaUser: false, pausaHover: false };
@@ -73,6 +74,7 @@
   // previa: o destino sob o mouse (só mostra; não escolhe)
   function mostraCena(previa) {
     if (!cena) return;
+    if (previa === 'fora') previa = 'exterior';
     var alvo = previa || (st.fora ? 'exterior' : (st.dest || (temFilme ? 'inicio' : seq.lista[seq.i])));
     if (!$('[data-cena="' + alvo + '"]', cena)) { var primeira = $('.cena__camada', cena); alvo = cenaAtual || (primeira && primeira.getAttribute('data-cena')); }
     if (alvo !== seq.lista[0]) carregaCena();
@@ -205,6 +207,7 @@
 
   // ---------- a captura em 3 passos ----------
   var hf = $('[data-hf]');
+  var foraIni = !!(hf && hf.getAttribute('data-fora-ini') === '1');
   var wa = hf ? hf.getAttribute('data-wa') : '';
   function erro(nome, on, texto) {
     var el = $('[data-erro="' + nome + '"]', hf);
@@ -250,6 +253,10 @@
   function escolhe(d, avanca) {
     if (!DEST[d]) return;
     st.dest = d;
+    // quem mora fora é um destino (o 5º botão); nas páginas de quem mora fora ele já vem ligado
+    st.fora = d === 'fora' || foraIni;
+    var cxFora = hf && $('[data-fora]', hf);
+    if (cxFora) cxFora.checked = st.fora;
     $$('input[name="destino"]', hf).forEach(function (i) { i.checked = i.value === d; });
     erro('destino', false);
     mostraCena();
@@ -263,7 +270,7 @@
     var nome = hf.elements.nome.value.trim();
     var l = ['Olá, Capitão! Quero ver opções de consórcio.', 'Destino: ' + (st.dest ? DEST[st.dest].nome : 'a definir')];
     if (st.faixa) l.push('Carta: ' + st.faixa);
-    if (st.fora) l.push('Moro fora do Brasil.');
+    if (st.fora && st.dest !== 'fora') l.push('Moro fora do Brasil.');
     if (nome) l.push('Meu nome: ' + nome);
     return 'https://wa.me/' + wa + '?text=' + encodeURIComponent(l.join('\n'));
   }
@@ -280,7 +287,6 @@
       i.addEventListener('change', function () { var vai = tocou() && Date.now() - avancou > 600; if (vai) avancou = Date.now(); escolhe(i.value, vai); });
       i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); escolhe(i.value, true); } });
     });
-    $('[data-fora]', hf).addEventListener('change', function (e) { st.fora = e.target.checked; mostraCena(); });
     // no desktop, passar o mouse num destino já mostra a cena dele
     if (fino.matches) {
       $$('.hd__op', hf).forEach(function (l) {
@@ -288,9 +294,6 @@
         l.addEventListener('pointerenter', function () { mostraCena(d); });
         l.addEventListener('pointerleave', function () { mostraCena(); });
       });
-      var chave = $('.chave4', hf);
-      chave.addEventListener('pointerenter', function () { mostraCena('exterior'); });
-      chave.addEventListener('pointerleave', function () { mostraCena(); });
     }
     $$('input[name="faixa"]', hf).forEach(function (i) {
       var vai = function () { st.faixa = i.value; erro('faixa', false); emite('form_step', { form_id: 'captura', step: 2, step_name: 'faixa' }); setTimeout(function () { passo(3); }, reduz.matches ? 0 : 250); };
@@ -339,7 +342,7 @@
         bt.disabled = false;
         var primeiro = nome.split(/\s+/)[0];
         $('[data-fim-tit]', hf).textContent = 'Recebido, ' + primeiro + '.';
-        var para = DEST[st.dest].fala + (st.fora ? ', morando fora' : '') + (st.faixa && st.faixa !== 'Ainda não sei' ? ', ' + st.faixa : '');
+        var para = DEST[st.dest].fala + (st.fora && st.dest !== 'fora' ? ', morando fora' : '') + (st.faixa && st.faixa !== 'Ainda não sei' ? ', ' + st.faixa : '');
         $('[data-fim-txt]', hf).textContent = 'O Denis e a Raquel vão te chamar no WhatsApp com opções para ' + para + '.';
         $('[data-zap-fim]', hf).href = textoZap();
         passo('done');
@@ -347,7 +350,7 @@
     });
     // nas internas a captura pode começar no passo 2, com o destino da página (e "moro fora") já marcados
     var iniDest = hf.getAttribute('data-destino');
-    if (hf.getAttribute('data-fora-ini') === '1') { st.fora = true; $('[data-fora]', hf).checked = true; }
+    if (foraIni) { st.fora = true; $('[data-fora]', hf).checked = true; var opFora = $('[data-op-fora]', hf); if (opFora) opFora.hidden = true; }
     if (iniDest && DEST[iniDest]) { st.dest = iniDest; $$('input[name="destino"]', hf).forEach(function (i) { i.checked = i.value === iniDest; }); }
     passo(hf.getAttribute('data-inicio') === '2' && st.dest ? 2 : 1, false);
   }
@@ -357,9 +360,8 @@
     a.addEventListener('click', function (e) {
       if (!hf) return;
       e.preventDefault();
-      if (a.hasAttribute('data-fora')) { st.fora = true; $('[data-fora]', hf).checked = true; }
       if (st.passo === 'done') passo(1, false);
-      escolhe(a.getAttribute('data-escolher'), false);
+      escolhe(a.hasAttribute('data-fora') && !foraIni ? 'fora' : a.getAttribute('data-escolher'), false);
       passo(2, false);
       rolarPara(hf, 24);
       setTimeout(function () { var q = $('.hf__q', $('[data-cs-step="2"]', hf)); q.setAttribute('tabindex', '-1'); q.focus({ preventScroll: true }); }, reduz.matches ? 0 : 500);
@@ -385,20 +387,27 @@
   var sim = $('[data-sim4]');
   var campo = sim && $('#sm-valor', sim), regua = sim && $('[data-regua]', sim), msg = sim && $('[data-valor-msg]', sim);
   var planoSim = function () { return C.PLANO[DEST[st.sim.dest].plano]; };
+  // parcela reduzida até a contemplação: a fração vem de C.REDUCAO (0,5 = metade); integral = 1
+  var fatorSim = function () { return st.sim.red && C.REDUCAO ? C.REDUCAO : 1; };
   function preparaSim() {
     var p = planoSim(), c = st.sim.valores[st.sim.dest] || p.ini;
     if (st.sim.modo === 'credito') { regua.min = p.min; regua.max = p.max; regua.step = p.passo; campo.value = inteiro(c); regua.value = c; }
     else {
-      regua.min = Math.ceil(C.parcelaInicial(p.min, p) / 50) * 50; regua.max = Math.floor(C.parcelaInicial(p.max, p) / 50) * 50; regua.step = 50;
-      var parc = Math.round(C.parcelaInicial(c, p)); campo.value = inteiro(parc); regua.value = parc;
+      var f = fatorSim();
+      regua.min = Math.ceil(C.parcelaInicial(p.min, p) * f / 50) * 50; regua.max = Math.floor(C.parcelaInicial(p.max, p) * f / 50) * 50; regua.step = 50;
+      var parc = f < 1 ? Math.floor(C.parcelaInicial(c, p) * f) : Math.round(C.parcelaInicial(c, p)); campo.value = inteiro(parc); regua.value = parc;
+      // ida e volta sem deriva: enquanto a parcela mostrada não muda, a carta guardada vale
+      st.sim.ida = { parc: parc, carta: c };
     }
     $('[data-valor-lab]', sim).textContent = st.sim.modo === 'parcela' ? 'Quanto cabe por mês?' : st.sim.dest === 'veiculo' ? 'Quanto custa o veículo que você quer?' : 'Quanto você quer na carta?';
     $$('[data-sd]', sim).forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-sd') === st.sim.dest)); });
+    $$('[data-red]', sim).forEach(function (b) { b.setAttribute('aria-pressed', String((b.getAttribute('data-red') === '1') === st.sim.red)); });
     calcula();
   }
   function calcula() {
     var p = planoSim(), v = Number(digitos(campo.value));
-    var carta = st.sim.modo === 'credito' ? v : C.cartaPorParcela(v, p);
+    var f = fatorSim();
+    var carta = st.sim.modo === 'credito' ? v : (st.sim.ida && st.sim.ida.parc === v ? st.sim.ida.carta : C.cartaPorParcela(v / f, p));
     var prob = !v ? 'vazio' : carta < p.min - 0.5 ? 'min' : carta > p.max + 0.5 ? 'max' : null;
     msg.classList.toggle('is-erro', prob === 'vazio' || prob === 'min');
     msg.textContent = prob === 'vazio' ? 'Digite um valor ou use a régua.'
@@ -408,25 +417,44 @@
     var c = Math.round(Math.max(carta, p.min));
     st.sim.valores[st.sim.dest] = c;
     var r = C.conta(c, p);
-    if (st.sim.modo === 'parcela' && !prob) r.parcela = v;
+    if (st.sim.modo === 'parcela' && !prob && !(st.sim.ida && st.sim.ida.parc === v)) r.parcela = v / f;
     st.sim.r = r;
+    // a reduzida arredonda para baixo, como nas tabelas das administradoras (R$ 1.845 → R$ 922)
+    var mostra = f < 1 ? Math.floor(r.parcela * f) : r.parcela;
     var set = function (k, t) { $$('[data-r="' + k + '"]', sim).forEach(function (el) { el.textContent = t; }); };
-    set('parc', C.brl(r.parcela)); set('carta', C.brl(r.carta)); set('prazo', p.prazo + ' meses'); set('taxa', Math.round(p.adm * 100) + '%');
+    set('parc', C.brl(mostra));
+    var lab = $('[data-r-lab]', sim);
+    if (lab) lab.textContent = f < 1 ? 'Parcela reduzida até a contemplação' : 'Parcela inicial';
+    // a parcela cheia nunca some: depois da contemplação a diferença entra nas parcelas restantes (exemplo com o mês 30% do prazo)
+    var rm = $('[data-r-red]', sim);
+    if (rm) {
+      rm.hidden = f >= 1;
+      var mes = Math.round(p.prazo * 0.3), depois = r.parcela * (p.prazo - f * mes) / (p.prazo - mes);
+      rm.textContent = 'Plano com ' + Math.round(f * 100) + '% da parcela até a contemplação. Depois dela, a diferença entra nas parcelas restantes: contemplado no mês ' + mes + ', por exemplo, a parcela passa a cerca de ' + C.brl(depois) + ' (sem o reajuste anual). Parcela integral: ' + C.brl(r.parcela) + '. Disponível conforme o plano da administradora.';
+    } set('carta', C.brl(r.carta)); set('prazo', p.prazo + ' meses'); set('taxa', Math.round(p.adm * 100) + '%');
     var pm = $('[data-r-msg]', sim);
     pm.hidden = st.sim.modo !== 'parcela';
-    if (st.sim.modo === 'parcela') pm.textContent = 'Com ' + C.brl(r.parcela) + ' por mês, a carta fica em torno de ' + C.grande(r.carta) + '.';
+    if (st.sim.modo === 'parcela') pm.textContent = 'Com ' + C.brl(mostra) + ' por mês, a carta fica em torno de ' + C.grande(r.carta) + '.';
     $('[data-r-investir]', sim).hidden = st.sim.dest !== 'investir';
     var zap = $('[data-sim-zap]', sim);
     if (zap) {
       var linhas = ['Olá, Capitão! Fiz uma simulação no site.', 'Para: ' + DEST[st.sim.dest].nome, 'Carta: ' + C.brl(r.carta),
-        'Parcela inicial de exemplo: ' + C.brl(r.parcela) + ' em ' + p.prazo + ' meses', 'Quero entender se essa conta serve para mim.'];
+        (f < 1 ? 'Parcela reduzida de exemplo: ' + C.brl(mostra) + ' até a contemplação (integral ' + C.brl(r.parcela) + ')' : 'Parcela inicial de exemplo: ' + C.brl(r.parcela)) + ' em ' + p.prazo + ' meses', 'Quero entender se essa conta serve para mim.'];
       zap.href = 'https://wa.me/' + sim.getAttribute('data-wa') + '?text=' + encodeURIComponent(linhas.join('\n'));
+    }
+    // enviar para alguém: abre o WhatsApp sem destinatário, com a simulação e o link do site
+    var comp = $('[data-sim-compartilhar]', sim);
+    if (comp) {
+      var t = ['Olha esta simulação de consórcio que fiz no site da Capitão Corretora:', DEST[st.sim.dest].nome + ', carta de ' + C.brl(r.carta) + ' em ' + p.prazo + ' meses.',
+        (f < 1 ? 'Parcela de exemplo: ' + C.brl(mostra) + ' até a contemplação (integral ' + C.brl(r.parcela) + ').' : 'Parcela de exemplo: ' + C.brl(r.parcela) + '.'), 'É um exemplo ilustrativo. Simule também: ' + location.origin + location.pathname];
+      comp.href = 'https://wa.me/?text=' + encodeURIComponent(t.join('\n'));
     }
   }
   if (sim && C) {
     var simDest = sim.getAttribute('data-sim-dest');
     if (simDest && DEST[simDest]) st.sim.dest = simDest;
     $$('[data-sd]', sim).forEach(function (b) { b.addEventListener('click', function () { st.sim.dest = b.getAttribute('data-sd'); preparaSim(); }); });
+    $$('[data-red]', sim).forEach(function (b) { b.addEventListener('click', function () { st.sim.red = b.getAttribute('data-red') === '1'; preparaSim(); }); });
     $$('[data-modo]', sim).forEach(function (b) {
       b.addEventListener('click', function () {
         st.sim.modo = b.getAttribute('data-modo');
@@ -744,6 +772,31 @@
       })(t0);
     }, 0.6);
   });
+
+  // ---------- vídeo do YouTube só no clique (nada do YouTube carrega antes; domínio sem cookies) ----------
+  $$('[data-yt]').forEach(function (box) {
+    var bt = $('button', box);
+    if (!bt) return;
+    bt.addEventListener('click', function () {
+      var f = document.createElement('iframe');
+      f.src = 'https://www.youtube-nocookie.com/embed/' + box.getAttribute('data-yt') + '?autoplay=1&rel=0';
+      f.title = box.getAttribute('data-yt-titulo') || 'Vídeo';
+      f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      f.allowFullscreen = true;
+      box.innerHTML = '';
+      box.appendChild(f);
+      box.classList.add('on');
+      emite('video_play', { video: box.getAttribute('data-yt') });
+    });
+  });
+
+  // ---------- WhatsApp flutuante (desktop): aparece depois do hero, para não cobrir a cena ----------
+  var flut = $('.zapflut');
+  if (flut) {
+    var mostraFlut = function () { flut.classList.toggle('on', window.pageYOffset > window.innerHeight * 0.6); };
+    window.addEventListener('scroll', mostraFlut, { passive: true });
+    mostraFlut();
+  }
 
   // ---------- mora fora: o relógio de São Paulo e o da cidade de quem visita ----------
   var rel = $('[data-relogio]');
