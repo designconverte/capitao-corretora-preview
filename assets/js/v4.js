@@ -773,23 +773,6 @@
     }, 0.6);
   });
 
-  // ---------- vídeo do YouTube só no clique (nada do YouTube carrega antes; domínio sem cookies) ----------
-  $$('[data-yt]').forEach(function (box) {
-    var bt = $('button', box);
-    if (!bt) return;
-    bt.addEventListener('click', function () {
-      var f = document.createElement('iframe');
-      f.src = 'https://www.youtube-nocookie.com/embed/' + box.getAttribute('data-yt') + '?autoplay=1&rel=0';
-      f.title = box.getAttribute('data-yt-titulo') || 'Vídeo';
-      f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-      f.allowFullscreen = true;
-      box.innerHTML = '';
-      box.appendChild(f);
-      box.classList.add('on');
-      emite('video_play', { video: box.getAttribute('data-yt') });
-    });
-  });
-
   // ---------- premiações: no desktop, palco fixo com a foto do prêmio que está no meio da tela;
   //            no celular, a foto de cada prêmio se revela ao entrar. Sem JS, a lista com fotos já funciona. ----------
   var prm = $('[data-premios]');
@@ -833,20 +816,30 @@
     if (pDesk.addEventListener) pDesk.addEventListener('change', pMonta); else if (pDesk.addListener) pDesk.addListener(pMonta);
   }
 
-  // ---------- vídeo próprio num <dialog>: o arquivo só baixa quando a pessoa pede ----------
-  $$('[data-vid]').forEach(function (bt) {
-    bt.addEventListener('click', function () {
-      var d = document.getElementById(bt.getAttribute('data-vid'));
-      if (!d || typeof d.showModal !== 'function') return;
-      d.showModal();
-      var v = $('video', d);
-      if (v) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
-      emite('video_play', { video: bt.getAttribute('data-vid') });
-    });
+  // ---------- vídeos em <dialog>: o arquivo (ou o YouTube, domínio sem cookies) só carrega quando a pessoa pede ----------
+  document.addEventListener('click', function (e) {
+    var bt = e.target.closest ? e.target.closest('[data-vid]') : null;
+    if (!bt) return;
+    var d = document.getElementById(bt.getAttribute('data-vid'));
+    if (!d || typeof d.showModal !== 'function') return;
+    e.preventDefault();
+    var tela = $('.vid4__tela', d);
+    if (tela && d.getAttribute('data-yt') && !$('iframe', tela)) {
+      var f = document.createElement('iframe');
+      f.src = 'https://www.youtube-nocookie.com/embed/' + d.getAttribute('data-yt') + '?autoplay=1&rel=0';
+      f.title = d.getAttribute('data-yt-titulo') || 'Vídeo';
+      f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      f.allowFullscreen = true;
+      tela.appendChild(f);
+    }
+    d.showModal();
+    var v = $('video', d);
+    if (v) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+    emite('video_play', { video: d.getAttribute('data-yt') || bt.getAttribute('data-vid') });
   });
   $$('dialog.vid4').forEach(function (d) {
-    var v = $('video', d);
-    d.addEventListener('close', function () { if (v) v.pause(); });
+    var v = $('video', d), tela = $('.vid4__tela', d);
+    d.addEventListener('close', function () { if (v) v.pause(); if (tela) tela.innerHTML = ''; });
     d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
     var x = $('[data-vid-fecha]', d);
     if (x) x.addEventListener('click', function () { d.close(); });
