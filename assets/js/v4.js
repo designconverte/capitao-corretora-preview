@@ -790,6 +790,68 @@
     });
   });
 
+  // ---------- premiações: no desktop, palco fixo com a foto do prêmio que está no meio da tela;
+  //            no celular, a foto de cada prêmio se revela ao entrar. Sem JS, a lista com fotos já funciona. ----------
+  var prm = $('[data-premios]');
+  if (prm && 'IntersectionObserver' in window) {
+    var palco = $('[data-palco]', prm), pItens = $$('.premio5__item', prm), pAno = $('[data-palco-ano]', prm), pN = $('[data-palco-n]', prm);
+    var pDesk = window.matchMedia('(min-width: 1024px)'), quadros = [], pAtivo = -1;
+    var pAtiva = function (i) {
+      if (i === pAtivo || !quadros.length) return;
+      pAtivo = i;
+      quadros.forEach(function (q, k) { q.classList.toggle('on', k === i); });
+      pItens.forEach(function (li, k) { li.classList.toggle('on', k === i); });
+      if (pAno) pAno.textContent = pItens[i].getAttribute('data-ano');
+      if (pN) pN.textContent = (i < 9 ? '0' : '') + (i + 1);
+    };
+    var pMonta = function () {
+      if (quadros.length || !pDesk.matches || !palco) return;
+      pItens.forEach(function (li, k) {
+        var f = $('.premio5__f', li);
+        if (!f) return;
+        var c = f.cloneNode(true);
+        c.classList.add('premio5__quadro');
+        $$('img', c).forEach(function (im) { im.alt = ''; if (k < 2) im.loading = 'eager'; });
+        $$('a', c).forEach(function (a) { a.tabIndex = -1; });
+        if (c.tagName === 'A') c.tabIndex = -1;
+        palco.insertBefore(c, palco.lastElementChild);
+        quadros[k] = c;
+      });
+      prm.classList.add('tem-palco');
+      pAtiva(0);
+    };
+    var pIo = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) pAtiva(+e.target.getAttribute('data-i')); });
+    }, { rootMargin: '-45% 0px -45% 0px' });
+    pItens.forEach(function (li) { pIo.observe(li); });
+    prm.classList.add('anima');
+    var pVis = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('vis'); pVis.unobserve(e.target); } });
+    }, { rootMargin: '0px 0px -12% 0px' });
+    pItens.forEach(function (li) { pVis.observe(li); });
+    pMonta();
+    if (pDesk.addEventListener) pDesk.addEventListener('change', pMonta); else if (pDesk.addListener) pDesk.addListener(pMonta);
+  }
+
+  // ---------- vídeo próprio num <dialog>: o arquivo só baixa quando a pessoa pede ----------
+  $$('[data-vid]').forEach(function (bt) {
+    bt.addEventListener('click', function () {
+      var d = document.getElementById(bt.getAttribute('data-vid'));
+      if (!d || typeof d.showModal !== 'function') return;
+      d.showModal();
+      var v = $('video', d);
+      if (v) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+      emite('video_play', { video: bt.getAttribute('data-vid') });
+    });
+  });
+  $$('dialog.vid4').forEach(function (d) {
+    var v = $('video', d);
+    d.addEventListener('close', function () { if (v) v.pause(); });
+    d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+    var x = $('[data-vid-fecha]', d);
+    if (x) x.addEventListener('click', function () { d.close(); });
+  });
+
   // ---------- WhatsApp flutuante (desktop): aparece depois do hero, para não cobrir a cena ----------
   var flut = $('.zapflut');
   if (flut) {
